@@ -1,11 +1,11 @@
 <?php
 // ============================================================
-// MODEL: Produk (tblproduct)
-// Fungsi database untuk mengelola data produk
+// MODEL: Produk (tblproduct) - MySQLi Prosedural
+// Fungsi database untuk mengelola katalog produk & laporan stok
 // ============================================================
 
 // 1. Ambil Semua Produk Milik Toko (Belum Dihapus)
-function product_get_all(PDO $koneksi, string $store_id, bool $only_active = false): array
+function product_get_all($koneksi, $store_id, $only_active = false)
 {
     $active_filter = $only_active ? " AND p.IsActive = 1" : "";
     $sql = "SELECT p.*, c.CategoryName
@@ -13,90 +13,117 @@ function product_get_all(PDO $koneksi, string $store_id, bool $only_active = fal
             LEFT JOIN tblcategory c ON p.CategoryID = c.CategoryID
             WHERE p.StoreID = ? AND p.DeletedAt IS NULL{$active_filter}
             ORDER BY p.ProductName ASC";
-    $stmt = $koneksi->prepare($sql);
-    $stmt->execute([$store_id]);
-    return $stmt->fetchAll();
+
+    $stmt = mysqli_prepare($koneksi, $sql);
+    mysqli_stmt_bind_param($stmt, 's', $store_id);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $data   = mysqli_fetch_all($result, MYSQLI_ASSOC);
+    mysqli_stmt_close($stmt);
+
+    return $data;
 }
 
 // Helper: Cek apakah nama produk sudah dipakai di toko ini
-function product_name_exists(PDO $koneksi, string $store_id, string $name, string $exclude_id = ''): bool
+function product_name_exists($koneksi, $store_id, $name, $exclude_id = '')
 {
-    $stmt = $koneksi->prepare(
-        "SELECT ProductID FROM tblproduct
-         WHERE StoreID = ? AND LOWER(ProductName) = LOWER(?) AND ProductID != ? AND DeletedAt IS NULL"
-    );
-    $stmt->execute([$store_id, $name, $exclude_id]);
-    return (bool)$stmt->fetch();
+    $sql = "SELECT ProductID FROM tblproduct
+            WHERE StoreID = ? AND LOWER(ProductName) = LOWER(?) AND ProductID != ? AND DeletedAt IS NULL";
+
+    $stmt = mysqli_prepare($koneksi, $sql);
+    mysqli_stmt_bind_param($stmt, 'sss', $store_id, $name, $exclude_id);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $row    = mysqli_fetch_assoc($result);
+    mysqli_stmt_close($stmt);
+
+    return !empty($row);
 }
 
 // 2. Tambah Produk Baru
-function product_add(PDO $koneksi, string $store_id, array $data): bool
+function product_add($koneksi, $store_id, $data)
 {
-    $check_category = $koneksi->prepare("SELECT CategoryID FROM tblcategory WHERE CategoryID = ? AND StoreID = ? AND DeletedAt IS NULL");
-    $check_category->execute([$data['category_id'], $store_id]);
-    if (!$check_category->fetch()) {
+    $category_id    = $data['category_id'];
+    $name           = $data['name'];
+    $unit           = $data['unit'];
+    $purchase_price = (float)$data['purchase_price'];
+    $selling_price  = (float)$data['selling_price'];
+    $stock          = (int)$data['stock'];
+    $min_stock      = (int)$data['min_stock'];
+    $location       = $data['location'];
+
+    // Pastikan kategori yang dipilih masih ada
+    $sql_cat  = "SELECT CategoryID FROM tblcategory WHERE CategoryID = ? AND StoreID = ? AND DeletedAt IS NULL";
+    $stmt_cat = mysqli_prepare($koneksi, $sql_cat);
+    mysqli_stmt_bind_param($stmt_cat, 'ss', $category_id, $store_id);
+    mysqli_stmt_execute($stmt_cat);
+    $res_cat  = mysqli_stmt_get_result($stmt_cat);
+    $row_cat  = mysqli_fetch_assoc($res_cat);
+    mysqli_stmt_close($stmt_cat);
+
+    if (empty($row_cat)) {
         throw new Exception('Gagal: Kategori tidak ditemukan atau sudah dihapus.');
     }
 
-    if (product_name_exists($koneksi, $store_id, $data['name'])) {
+    if (product_name_exists($koneksi, $store_id, $name)) {
         throw new Exception('Gagal: Nama produk sudah ada.');
     }
 
     $id   = generate_id($koneksi, 'tblproduct', 'ProductID', 'PRD-');
-    $stmt = $koneksi->prepare(
-        "INSERT INTO tblproduct (ProductID, StoreID, CategoryID, ProductName, Unit, PurchasePrice, SellingPrice, Stock, MinimumStock, Location, IsActive, CreatedAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW())"
-    );
-    return $stmt->execute([
-        $id,
-        $store_id,
-        $data['category_id'],
-        $data['name'],
-        $data['unit'],
-        $data['purchase_price'],
-        $data['selling_price'],
-        $data['stock'],
-        $data['min_stock'],
-        $data['location'],
-    ]);
+    $sql  = "INSERT INTO tblproduct (ProductID, StoreID, CategoryID, ProductName, Unit, PurchasePrice, SellingPrice, Stock, MinimumStock, Location, IsActive, CreatedAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, NOW())";
+    $stmt = mysqli_prepare($koneksi, $sql);
+    mysqli_stmt_bind_param($stmt, 'sssssddiis', $id, $store_id, $category_id, $name, $unit, $purchase_price, $selling_price, $stock, $min_stock, $location);
+    $ok   = mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+
+    return $ok;
 }
 
 // 3. Perbarui / Edit Data Produk
-function product_update(PDO $koneksi, string $product_id, string $store_id, array $data, int $is_active = 1): bool
+function product_update($koneksi, $product_id, $store_id, $data, $is_active = 1)
 {
-    if (product_name_exists($koneksi, $store_id, $data['name'], $product_id)) {
+    $category_id    = $data['category_id'];
+    $name           = $data['name'];
+    $unit           = $data['unit'];
+    $purchase_price = (float)$data['purchase_price'];
+    $selling_price  = (float)$data['selling_price'];
+    $stock          = (int)$data['stock'];
+    $min_stock      = (int)$data['min_stock'];
+    $location       = $data['location'];
+    $is_active      = (int)$is_active;
+
+    if (product_name_exists($koneksi, $store_id, $name, $product_id)) {
         throw new Exception('Gagal: Nama produk sudah dipakai.');
     }
 
-    $stmt = $koneksi->prepare(
-        "UPDATE tblproduct
-         SET CategoryID = ?, ProductName = ?, Unit = ?, PurchasePrice = ?, SellingPrice = ?, Stock = ?, MinimumStock = ?, Location = ?, IsActive = ?
-         WHERE ProductID = ? AND StoreID = ? AND DeletedAt IS NULL"
-    );
-    return $stmt->execute([
-        $data['category_id'],
-        $data['name'],
-        $data['unit'],
-        $data['purchase_price'],
-        $data['selling_price'],
-        $data['stock'],
-        $data['min_stock'],
-        $data['location'],
-        $is_active,
-        $product_id,
-        $store_id,
-    ]);
+    $sql  = "UPDATE tblproduct
+             SET CategoryID = ?, ProductName = ?, Unit = ?, PurchasePrice = ?, SellingPrice = ?, Stock = ?, MinimumStock = ?, Location = ?, IsActive = ?
+             WHERE ProductID = ? AND StoreID = ? AND DeletedAt IS NULL";
+    $stmt = mysqli_prepare($koneksi, $sql);
+    mysqli_stmt_bind_param($stmt, 'sssddiisiss', $category_id, $name, $unit, $purchase_price, $selling_price, $stock, $min_stock, $location, $is_active, $product_id, $store_id);
+    $ok   = mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+
+    return $ok;
 }
 
 // 4. Hapus Produk (Soft Delete)
-function product_delete(PDO $koneksi, string $product_id, string $store_id): bool
+function product_delete($koneksi, $product_id, $store_id)
 {
-    $stmt = $koneksi->prepare("UPDATE tblproduct SET DeletedAt = NOW() WHERE ProductID = ? AND StoreID = ?");
-    return $stmt->execute([$product_id, $store_id]);
+    $sql  = "UPDATE tblproduct SET DeletedAt = NOW() WHERE ProductID = ? AND StoreID = ?";
+    $stmt = mysqli_prepare($koneksi, $sql);
+    mysqli_stmt_bind_param($stmt, 'ss', $product_id, $store_id);
+    $ok   = mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+
+    return $ok;
 }
 
 // 5. Ambil Data Laporan Stok & Perputaran Barang per Periode
-function product_get_stock_report(PDO $koneksi, string $store_id, string $from_date, string $to_date): array
+function product_get_stock_report($koneksi, $store_id, $from_date, $to_date)
 {
     $start = $from_date . ' 00:00:00';
     $end   = $to_date   . ' 23:59:59';
@@ -110,9 +137,14 @@ function product_get_stock_report(PDO $koneksi, string $store_id, string $from_d
             LEFT JOIN tblcategory c ON p.CategoryID = c.CategoryID
             WHERE p.StoreID = ? AND p.DeletedAt IS NULL
             ORDER BY p.ProductName ASC";
-    $stmt = $koneksi->prepare($sql);
-    $stmt->execute([$start, $end, $start, $end, $end, $end, $store_id]);
-    $rows = $stmt->fetchAll();
+
+    $stmt = mysqli_prepare($koneksi, $sql);
+    mysqli_stmt_bind_param($stmt, 'sssssss', $start, $end, $start, $end, $end, $end, $store_id);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $rows   = mysqli_fetch_all($result, MYSQLI_ASSOC);
+    mysqli_stmt_close($stmt);
 
     // Hitung valuasi aset & stok awal (stok sekarang dikurangi mutasi setelah dan selama periode)
     foreach ($rows as $i => $row) {
@@ -128,13 +160,20 @@ function product_get_stock_report(PDO $koneksi, string $store_id, string $from_d
 }
 
 // 6. Ambil Produk dengan Stok Menipis / Habis (F011: Stock <= MinimumStock)
-function product_get_low_stock(PDO $koneksi, string $store_id): array
+function product_get_low_stock($koneksi, $store_id)
 {
     $sql = "SELECT ProductID, ProductName, Stock, MinimumStock, Unit, Location
             FROM tblproduct
             WHERE StoreID = ? AND DeletedAt IS NULL AND IsActive = 1 AND Stock <= MinimumStock
             ORDER BY Stock ASC, ProductName ASC";
-    $stmt = $koneksi->prepare($sql);
-    $stmt->execute([$store_id]);
-    return $stmt->fetchAll();
+
+    $stmt = mysqli_prepare($koneksi, $sql);
+    mysqli_stmt_bind_param($stmt, 's', $store_id);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $data   = mysqli_fetch_all($result, MYSQLI_ASSOC);
+    mysqli_stmt_close($stmt);
+
+    return $data;
 }

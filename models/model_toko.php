@@ -1,17 +1,32 @@
 <?php
 // ============================================================
-// MODEL TOKO (Fungsi-fungsi Database Profil Toko/Warung)
+// MODEL TOKO (tblstore) - MySQLi Prosedural
+// Fungsi database untuk melihat & mengubah profil warung
 // ============================================================
 
-function store_get(PDO $koneksi, string $store_id)
+// 1. Ambil Data Profil Warung berdasarkan StoreID
+function store_get($koneksi, $store_id)
 {
-    $stmt = $koneksi->prepare("SELECT StoreID, StoreName, Address, CreatedAt FROM tblstore WHERE StoreID = ?");
-    $stmt->execute([$store_id]);
-    return $stmt->fetch();
+    $sql  = "SELECT StoreID, StoreName, Address, CreatedAt FROM tblstore WHERE StoreID = ?";
+    $stmt = mysqli_prepare($koneksi, $sql);
+    mysqli_stmt_bind_param($stmt, 's', $store_id);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $data   = mysqli_fetch_assoc($result);
+    mysqli_stmt_close($stmt);
+
+    return $data;
 }
 
-function store_update(PDO $koneksi, string $store_id, string $store_name, string $address)
+// 2. Perbarui Nama dan Alamat Warung
+function store_update($koneksi, $store_id, $store_name, $address)
 {
-    $stmt = $koneksi->prepare("UPDATE tblstore SET StoreName = ?, Address = ? WHERE StoreID = ?");
-    return $stmt->execute([$store_name, $address, $store_id]);
+    $sql  = "UPDATE tblstore SET StoreName = ?, Address = ? WHERE StoreID = ?";
+    $stmt = mysqli_prepare($koneksi, $sql);
+    mysqli_stmt_bind_param($stmt, 'sss', $store_name, $address, $store_id);
+    $ok   = mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+
+    return $ok;
 }
