@@ -1,0 +1,6 @@
+{% if alert %}
+    <div class="alert alert-{{ alert['type'] }} alert-dismissible alert-auto-dismiss fade show shadow-sm d-flex align-items-center position-fixed end-0 me-3 py-3 px-3" role="alert" style="z-index:1080; top:88px; min-width:280px; max-width:90vw">
+        <div class="fw-semibold small flex-grow-1">{{ alert['message'] }}</div>
+        <button type="button" class="btn-close position-static ms-3 p-1" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+{% endif %}
