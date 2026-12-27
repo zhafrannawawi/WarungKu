@@ -47,7 +47,7 @@
                 <small class="text-muted" style="font-size: 0.75rem;">{{ ((notif_low_stock or []))|length }} produk perlu perhatian</small>
                 <div class="d-flex gap-2">
                     {% if ((role or '')) == 'owner'  and  (notif_low_stock) %}
-                        <a href="/owner/restock" class="btn btn-primary btn-sm rounded-btn-sm">Restock Sekarang</a>
+                        <a href="/owner/produk" class="btn btn-primary btn-sm rounded-btn-sm">Kelola Produk</a>
                     {% endif %}
                     <button type="button" class="btn btn-outline-secondary btn-sm rounded-btn-sm" data-bs-dismiss="modal">Tutup</button>
                 </div>

@@ -1,10 +1,11 @@
 # ============================================================
 # WARUNGKU — APLIKASI WEB PYTHON FLASK SEDERHANA
+# Menu: Login/Register, Transaksi (Kasir & Riwayat), Produk (Daftar Produk & Kategori)
 # Menjalankan: python app.py -> http://localhost:5000
 # ============================================================
 import json
 import re
-from datetime import date, datetime
+from datetime import date
 from flask import Flask, render_template, request, redirect, session
 
 import db
@@ -40,9 +41,9 @@ def get_alert():
     return session.pop("alert", None)
 
 
-def dashboard_url(role=None):
+def home_page_url(role=None):
     active_role = role if role else session.get("role", "")
-    return "/owner/dashboard" if active_role == "owner" else "/cashier/dashboard"
+    return "/owner/kasir" if active_role == "owner" else "/cashier/kasir"
 
 
 def get_date_range():
@@ -67,7 +68,7 @@ def cek_login(conn, role=None):
 
 
 def global_context(conn, page_title, page_name):
-    """Data global untuk header, sidebar, dan modal (notifikasi, profil warung & akun)."""
+    """Data global untuk header, sidebar, dan modal."""
     role = session.get("role", "owner")
     user_id = session.get("user_id", "")
     store_id = session.get("store_id", "")
@@ -80,7 +81,7 @@ def global_context(conn, page_title, page_name):
         "page_name": page_name,
         "role": role,
         "role_prefix": "/owner" if role == "owner" else "/cashier",
-        "home_url": dashboard_url(role),
+        "home_url": home_page_url(role),
         "username": session.get("user_name", "User"),
         "store_name": session.get("store_name", "WarungKu"),
         "store_info": store_info,
@@ -99,20 +100,20 @@ def no_cache(response):
 
 
 # ============================================================
-# ROUTE UTAMA & AUTENTIKASI (F001, F002, F003)
+# ROUTE UTAMA & AUTENTIKASI (LOGIN, REGISTER, LOGOUT, PROFIL)
 # ============================================================
 
 @app.route("/")
 def home():
     if session.get("user_id"):
-        return redirect(dashboard_url())
+        return redirect(home_page_url())
     return redirect("/login")
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if session.get("user_id"):
-        return redirect(dashboard_url())
+        return redirect(home_page_url())
 
     error_text = ""
     success_text = "Registrasi berhasil, silakan masuk." if request.args.get("registered") else ""
@@ -142,9 +143,8 @@ def login():
                     store = db.store_get(conn, user_data["StoreID"])
                     session["store_name"] = store["StoreName"] if store else "WarungKu"
 
-                    return redirect(dashboard_url(user_data["Role"]))
+                    return redirect(home_page_url(user_data["Role"]))
                 elif password != "" and password == (user_data["PhoneNumber"] or "") and user_data["Password"] == user_data["PhoneNumber"]:
-                    # Login pertama kasir pakai nomor HP -> munculkan modal buat password baru
                     reset_user_id = user_data["UserID"]
                 else:
                     error_text = "Username atau password salah."
@@ -192,7 +192,7 @@ def login():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if session.get("user_id"):
-        return redirect(dashboard_url())
+        return redirect(home_page_url())
 
     error_text = ""
     old_input = {}
@@ -278,47 +278,7 @@ def profile_update():
     finally:
         conn.close()
 
-    return redirect(request.referrer or dashboard_url())
-
-
-# ============================================================
-# ROUTE KHUSUS OWNER (F004, F005, F010, F012, F014)
-# ============================================================
-
-@app.route("/owner/dashboard")
-def owner_dashboard():
-    conn = db.get_db()
-    try:
-        store_id = cek_login(conn, "owner")
-        if not store_id:
-            return redirect("/login")
-
-        summary = db.transaction_get_today_summary(conn, store_id)
-        recent_trx = db.transaction_get_today_recent(conn, store_id, 5)
-        top_today = db.transaction_get_today_top_products(conn, store_id, 5)
-
-        omzet = float(summary["omzet"] or 0)
-        total_trx = int(summary["total_trx"] or 0)
-        rata_trx = omzet / total_trx if total_trx > 0 else 0
-        margin_pct = round((float(summary["laba_bersih"]) / omzet) * 100) if omzet > 0 else 0
-
-        all_products = db.product_get_all(conn, store_id)
-        low_stock_list = [p for p in all_products if int(p["Stock"]) <= int(p["MinimumStock"])][:5]
-
-        ctx = global_context(conn, "Dashboard Harian", "dashboard")
-        ctx.update({
-            "summary": summary,
-            "recent_trx": recent_trx,
-            "top_today": top_today,
-            "rata_trx": rata_trx,
-            "margin_pct": margin_pct,
-            "total_katalog": len(all_products),
-            "low_stock_list": low_stock_list,
-            "tanggal_hari_ini": db.tanggal_id(),
-        })
-        return render_template("owner/dashboard.html", **ctx)
-    finally:
-        conn.close()
+    return redirect(request.referrer or home_page_url())
 
 
 @app.route("/owner/store", methods=["POST"])
@@ -342,55 +302,12 @@ def owner_store_update():
     finally:
         conn.close()
 
-    return redirect(request.referrer or "/owner/dashboard")
+    return redirect(request.referrer or "/owner/kasir")
 
 
-@app.route("/owner/akun-kasir", methods=["GET", "POST"])
-def owner_akun_kasir():
-    conn = db.get_db()
-    try:
-        store_id = cek_login(conn, "owner")
-        if not store_id:
-            return redirect("/login")
-
-        if request.method == "POST":
-            action = request.form.get("action", "").strip()
-            try:
-                if action in ("tambah", "edit"):
-                    full_name = request.form.get("full_name", "").strip()
-                    user_name = request.form.get("user_name", "").strip()
-                    email = request.form.get("email", "").strip()
-                    phone_number = request.form.get("phone_number", "").strip()
-                    if full_name == "" or user_name == "":
-                        raise ValueError("Nama lengkap dan username wajib diisi.")
-
-                    if action == "tambah":
-                        db.user_add_cashier(conn, store_id, full_name, user_name, email, phone_number)
-                        set_alert("success", "Akun kasir berhasil ditambahkan!")
-                    else:
-                        uid = request.form.get("user_id", "").strip()
-                        if uid == "":
-                            raise ValueError("Data kasir tidak lengkap.")
-                        db.user_update_cashier(conn, uid, store_id, full_name, user_name, email, phone_number)
-                        set_alert("success", "Data akun kasir berhasil diperbarui!")
-                elif action == "hapus":
-                    uid = request.form.get("user_id", "").strip()
-                    if uid == "":
-                        raise ValueError("ID kasir tidak valid.")
-                    db.user_delete(conn, uid, store_id)
-                    set_alert("success", "Akun kasir berhasil dihapus!")
-            except Exception as e:
-                set_alert("danger", str(e))
-            return redirect("/owner/akun-kasir")
-
-        user_list = db.user_get_by_store(conn, store_id)
-        count_user = db.user_count_metrics(conn, store_id)
-        ctx = global_context(conn, "Manajemen Akun Kasir", "akun-kasir")
-        ctx.update({"user_list": user_list, "count_user": count_user})
-        return render_template("owner/akun_kasir.html", **ctx)
-    finally:
-        conn.close()
-
+# ============================================================
+# MENU PRODUK: KATEGORI & DAFTAR PRODUK
+# ============================================================
 
 @app.route("/owner/kategori", methods=["GET", "POST"])
 def owner_kategori():
@@ -448,193 +365,6 @@ def owner_kategori():
     finally:
         conn.close()
 
-
-@app.route("/owner/restock", methods=["GET", "POST"])
-def owner_restock():
-    conn = db.get_db()
-    try:
-        store_id = cek_login(conn, "owner")
-        if not store_id:
-            return redirect("/login")
-
-        if request.method == "POST":
-            try:
-                product_id = request.form.get("product_id", "").strip()
-                qty = int(request.form.get("quantity", 0) or 0)
-                price = float(request.form.get("purchase_price", 0) or 0)
-                note = request.form.get("note", "").strip()
-                if product_id == "" or qty <= 0:
-                    raise ValueError("Pilih produk dan masukkan jumlah barang yang valid.")
-                if not db.restock_add(conn, store_id, product_id, session["user_id"], qty, price, note):
-                    raise ValueError("Gagal mencatat restock.")
-                set_alert("success", "Restock barang berhasil dicatat dan stok fisik bertambah!")
-            except Exception as e:
-                set_alert("danger", str(e))
-            return redirect("/owner/restock")
-
-        restock_list = db.restock_get_all(conn, store_id)
-        product_list = db.product_get_all(conn, store_id)
-
-        today_str = date.today().strftime("%Y-%m-%d")
-        month_str = date.today().strftime("%Y-%m")
-        today_list = []
-        total_beli_hr = 0.0
-        unit_masuk_hr = 0
-        jml_bulan_ini = 0
-
-        for r in restock_list:
-            rdate = r["RestockDate"].strftime("%Y-%m-%d") if isinstance(r["RestockDate"], datetime) else str(r["RestockDate"])[:10]
-            if rdate == today_str:
-                today_list.append(r)
-                total_beli_hr += float(r["PurchasePrice"]) * int(r["Quantity"])
-                unit_masuk_hr += int(r["Quantity"])
-            if rdate[:7] == month_str:
-                jml_bulan_ini += 1
-
-        low_stock = [p for p in product_list if int(p["Stock"]) <= int(p["MinimumStock"])]
-
-        ctx = global_context(conn, "Restock Barang", "restock")
-        ctx.update({
-            "restock_list": restock_list,
-            "product_list": product_list,
-            "today_list": today_list,
-            "total_beli_hr": total_beli_hr,
-            "unit_masuk_hr": unit_masuk_hr,
-            "jml_bulan_ini": jml_bulan_ini,
-            "low_stock": low_stock,
-            "bulan_tahun_ini": db.BULAN_SINGKAT[date.today().month] + " " + str(date.today().year),
-        })
-        return render_template("owner/restock.html", **ctx)
-    finally:
-        conn.close()
-
-
-@app.route("/owner/laporan/laba-rugi")
-def owner_laporan_laba_rugi():
-    conn = db.get_db()
-    try:
-        store_id = cek_login(conn, "owner")
-        if not store_id:
-            return redirect("/login")
-
-        from_date, to_date = get_date_range()
-        daily_report = db.transaction_get_profit_loss_report(conn, store_id, from_date, to_date)
-
-        total_trx = sum(int(r["JumlahTransaksi"]) for r in daily_report)
-        total_omzet = sum(float(r["TotalOmzet"]) for r in daily_report)
-        total_modal = sum(float(r["TotalModal"]) for r in daily_report)
-        total_laba = sum(float(r["LabaBersih"]) for r in daily_report)
-        margin_pct = round((total_laba / total_omzet) * 100, 1) if total_omzet > 0 else 0
-
-        ctx = global_context(conn, "Laporan Laba Rugi", "laporan-laba-rugi")
-        ctx.update({
-            "from_date": from_date, "to_date": to_date, "daily_report": daily_report,
-            "total_trx": total_trx, "total_omzet": total_omzet, "total_modal": total_modal,
-            "total_laba": total_laba, "margin_pct": margin_pct,
-        })
-        return render_template("owner/laporan_laba_rugi.html", **ctx)
-    finally:
-        conn.close()
-
-
-@app.route("/owner/laporan/stok")
-def owner_laporan_stok():
-    conn = db.get_db()
-    try:
-        store_id = cek_login(conn, "owner")
-        if not store_id:
-            return redirect("/login")
-
-        from_date, to_date = get_date_range()
-        product_list = db.product_get_stock_report(conn, store_id, from_date, to_date)
-        category_list = db.category_get_all(conn, store_id)
-
-        total_nilai = sum(float(p["Valuasi"]) for p in product_list)
-        total_fisik = sum(int(p["Stock"]) for p in product_list)
-        total_keluar = sum(int(p["Keluar"]) for p in product_list)
-        stok_menipis = sum(1 for p in product_list if int(p["Stock"]) <= int(p["MinimumStock"]))
-
-        ctx = global_context(conn, "Laporan Stok & Inventaris", "laporan-stok")
-        ctx.update({
-            "from_date": from_date, "to_date": to_date,
-            "product_list": product_list, "category_list": category_list,
-            "total_nilai": total_nilai, "total_fisik": total_fisik,
-            "total_keluar": total_keluar, "stok_menipis": stok_menipis,
-        })
-        return render_template("owner/laporan_stok.html", **ctx)
-    finally:
-        conn.close()
-
-
-@app.route("/owner/laporan/terlaris")
-def owner_laporan_terlaris():
-    conn = db.get_db()
-    try:
-        store_id = cek_login(conn, "owner")
-        if not store_id:
-            return redirect("/login")
-
-        from_date, to_date = get_date_range()
-        top_products = db.transaction_get_top_products(conn, store_id, from_date, to_date)
-        category_list = db.category_get_all(conn, store_id)
-
-        total_terjual = sum(int(tp["Terjual"]) for tp in top_products)
-        total_omzet = sum(float(tp["TotalOmzet"]) for tp in top_products)
-        produk_juara = top_products[0] if top_products else None
-
-        cat_totals = {}
-        for tp in top_products:
-            cat_totals[tp["CategoryName"]] = cat_totals.get(tp["CategoryName"], 0) + int(tp["Terjual"])
-        if cat_totals:
-            kategori_juara = max(cat_totals, key=cat_totals.get)
-            kategori_juara_qty = cat_totals[kategori_juara]
-        else:
-            kategori_juara = "-"
-            kategori_juara_qty = 0
-
-        ctx = global_context(conn, "Laporan Terlaris", "laporan-terlaris")
-        ctx.update({
-            "from_date": from_date, "to_date": to_date,
-            "top_products": top_products, "category_list": category_list,
-            "total_terjual": total_terjual, "total_omzet": total_omzet,
-            "produk_juara": produk_juara,
-            "kategori_juara": kategori_juara, "kategori_juara_qty": kategori_juara_qty,
-        })
-        return render_template("owner/laporan_terlaris.html", **ctx)
-    finally:
-        conn.close()
-
-
-# ============================================================
-# ROUTE KHUSUS KASIR (F013)
-# ============================================================
-
-@app.route("/cashier/dashboard")
-def cashier_dashboard():
-    conn = db.get_db()
-    try:
-        store_id = cek_login(conn, "kasir")
-        if not store_id:
-            return redirect("/login")
-
-        user_id = session["user_id"]
-        summary = db.transaction_get_cashier_today_summary(conn, store_id, user_id)
-        recent_trx = db.transaction_get_cashier_today_recent(conn, store_id, user_id, 5)
-
-        ctx = global_context(conn, "Dashboard Kerja Kasir", "dashboard")
-        ctx.update({
-            "summary": summary,
-            "recent_trx": recent_trx,
-            "tanggal_hari_ini": db.tanggal_id(),
-        })
-        return render_template("cashier/dashboard.html", **ctx)
-    finally:
-        conn.close()
-
-
-# ============================================================
-# ROUTE BERSAMA OWNER & KASIR (F006/F007, F008, F009)
-# ============================================================
 
 @app.route("/owner/produk", methods=["GET", "POST"])
 @app.route("/cashier/produk", methods=["GET", "POST"])
@@ -717,6 +447,10 @@ def shared_daftar_produk():
         conn.close()
 
 
+# ============================================================
+# MENU TRANSAKSI: KASIR (POS) & RIWAYAT TRANSAKSI
+# ============================================================
+
 @app.route("/owner/kasir", methods=["GET", "POST"])
 @app.route("/cashier/kasir", methods=["GET", "POST"])
 def shared_kasir():
@@ -792,7 +526,7 @@ def shared_transaksi():
 
 @app.errorhandler(404)
 def page_not_found(e):
-    return render_template("404.html", home_url=dashboard_url() if session.get("user_id") else "/login"), 404
+    return render_template("404.html", home_url=home_page_url() if session.get("user_id") else "/login"), 404
 
 
 if __name__ == "__main__":

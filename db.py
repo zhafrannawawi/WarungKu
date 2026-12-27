@@ -1,6 +1,6 @@
 # ============================================================
 # DATABASE & HELPER SEDERHANA (PyMySQL + Query SQL Polos)
-# Tanpa ORM / SQLAlchemy — hanya fungsi Python biasa
+# Khusus menu: Login/Register, Transaksi (Kasir & Riwayat), Produk (Produk & Kategori)
 # ============================================================
 import json
 from datetime import datetime, date
@@ -35,16 +35,13 @@ def get_db():
 # ============================================================
 
 def hash_password(password):
-    """Mengubah password teks biasa menjadi hash bcrypt."""
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
 def cek_password(password, hashed):
-    """Memeriksa kecocokan password dengan hash bcrypt di database."""
     if not hashed or not password:
         return False
     try:
-        # PHP password_hash() memakai awalan $2y$, bcrypt Python memakai $2b$
         if hashed.startswith("$2y$"):
             hashed = "$2b$" + hashed[4:]
         return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
@@ -68,14 +65,12 @@ BULAN_SINGKAT = [
 
 
 def tanggal_id(dt=None):
-    """Format tanggal Indonesia, contoh: Rabu, 25 November 2026."""
     if dt is None:
         dt = datetime.now()
     return f"{HARI_ID[dt.weekday()]}, {dt.day:02d} {BULAN_ID[dt.month]} {dt.year}"
 
 
 def format_tgl_singkat(val):
-    """Format tanggal singkat, contoh: 25 Nov 2026."""
     if not val:
         return "-"
     if isinstance(val, str):
@@ -84,7 +79,6 @@ def format_tgl_singkat(val):
 
 
 def format_jam(val):
-    """Format jam WIB, contoh: 14:30 WIB."""
     if not val:
         return "-"
     if isinstance(val, str):
@@ -93,7 +87,6 @@ def format_jam(val):
 
 
 def fmt_date(val, php_fmt):
-    """Format tanggal/waktu ala fungsi date() PHP (d M Y, H:i, Y-m-d, d/m/Y, dll)."""
     if val is None:
         dt = datetime.now()
     elif isinstance(val, datetime):
@@ -121,18 +114,15 @@ def fmt_date(val, php_fmt):
 
 
 def format_number(value):
-    """Format ribuan Indonesia, contoh: 15.000."""
     angka = int(round(float(value or 0)))
     return f"{angka:,}".replace(",", ".")
 
 
 def format_rupiah(value):
-    """Format Rupiah, contoh: Rp 15.000."""
     return "Rp " + format_number(value)
 
 
 def to_json_safe(data):
-    """Mengubah dict/list (termasuk Decimal & datetime) menjadi string JSON."""
     def default_converter(obj):
         if isinstance(obj, (datetime, date)):
             return obj.strftime("%Y-%m-%d %H:%M:%S") if isinstance(obj, datetime) else obj.strftime("%Y-%m-%d")
@@ -141,7 +131,6 @@ def to_json_safe(data):
 
 
 def generate_id(cur, table, column, prefix):
-    """Membuat ID berurutan ber-prefix, contoh: PRD-001 atau TRX-20261217-001."""
     panjang = len(prefix)
     sql = f"SELECT MAX(CAST(SUBSTRING({column}, %s + 1) AS UNSIGNED)) AS max_num FROM {table} WHERE {column} LIKE %s"
     cur.execute(sql, (panjang, prefix + "%"))
@@ -167,7 +156,7 @@ def store_update(conn, store_id, store_name, address):
 
 
 # ============================================================
-# QUERY PENGGUNA & KASIR (tbluser)
+# QUERY PENGGUNA (tbluser — Login, Register, Profil)
 # ============================================================
 
 def user_find_by_username(conn, username):
@@ -209,13 +198,11 @@ def user_add_owner(conn, store_name, store_address, fullname, email, phone_numbe
         return False
     try:
         with conn.cursor() as cur:
-            # 1. Simpan Warung
             store_id = generate_id(cur, "tblstore", "StoreID", "STR-")
             cur.execute(
                 "INSERT INTO tblstore (StoreID, StoreName, Address, CreatedAt) VALUES (%s, %s, %s, NOW())",
                 (store_id, store_name, store_address),
             )
-            # 2. Simpan Owner
             user_id = generate_id(cur, "tbluser", "UserID", "USR-")
             hashed = hash_password(password)
             cur.execute(
@@ -228,32 +215,6 @@ def user_add_owner(conn, store_name, store_address, fullname, email, phone_numbe
     except Exception:
         conn.rollback()
         return False
-
-
-def user_get_by_store(conn, store_id):
-    sql = """SELECT u.*,
-                    COALESCE((SELECT COUNT(*) FROM tbltransaction t WHERE t.UserID = u.UserID), 0) AS TotalTransaksi
-             FROM tbluser u
-             WHERE u.StoreID = %s AND u.Role = 'kasir' AND u.DeletedAt IS NULL
-             ORDER BY u.CreatedAt DESC"""
-    with conn.cursor() as cur:
-        cur.execute(sql, (store_id,))
-        return cur.fetchall()
-
-
-def user_count_metrics(conn, store_id):
-    sql = """SELECT COUNT(*) AS total_kasir,
-                    COALESCE(SUM(IsActive = 1), 0) AS active_kasir,
-                    COALESCE(SUM(IsActive = 0), 0) AS inactive_kasir,
-                    COALESCE((SELECT COUNT(*) FROM tbltransaction t JOIN tbluser uk ON t.UserID = uk.UserID
-                              WHERE t.StoreID = %s AND uk.Role = 'kasir'
-                                AND YEAR(t.TransactionDate) = YEAR(CURDATE())
-                                AND MONTH(t.TransactionDate) = MONTH(CURDATE())), 0) AS trx_bulan_ini
-             FROM tbluser
-             WHERE StoreID = %s AND Role = 'kasir' AND DeletedAt IS NULL"""
-    with conn.cursor() as cur:
-        cur.execute(sql, (store_id, store_id))
-        return cur.fetchone()
 
 
 def user_ensure_unique(conn, store_id, username, phone_number, exclude_user_id=""):
@@ -272,38 +233,6 @@ def user_ensure_unique(conn, store_id, username, phone_number, exclude_user_id="
             )
             if cur.fetchone():
                 raise ValueError("Gagal: Nomor telepon/WhatsApp sudah dipakai akun lain.")
-
-
-def user_add_cashier(conn, store_id, fullname, username, email, phone_number):
-    user_ensure_unique(conn, store_id, username, phone_number)
-    with conn.cursor() as cur:
-        user_id = generate_id(cur, "tbluser", "UserID", "USR-")
-        cur.execute(
-            """INSERT INTO tbluser (UserID, StoreID, Username, Email, Password, Fullname, PhoneNumber, Role, IsActive, CreatedAt)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, 'kasir', 0, NOW())""",
-            (user_id, store_id, username, email, phone_number, fullname, phone_number),
-        )
-    conn.commit()
-
-
-def user_update_cashier(conn, user_id, store_id, fullname, username, email, phone_number):
-    user_ensure_unique(conn, store_id, username, phone_number, user_id)
-    with conn.cursor() as cur:
-        cur.execute(
-            """UPDATE tbluser SET Fullname = %s, Username = %s, Email = %s, PhoneNumber = %s
-               WHERE UserID = %s AND StoreID = %s AND Role = 'kasir' AND DeletedAt IS NULL""",
-            (fullname, username, email, phone_number, user_id, store_id),
-        )
-    conn.commit()
-
-
-def user_delete(conn, user_id, store_id):
-    with conn.cursor() as cur:
-        cur.execute(
-            "UPDATE tbluser SET DeletedAt = NOW() WHERE UserID = %s AND StoreID = %s AND Role = 'kasir'",
-            (user_id, store_id),
-        )
-    conn.commit()
 
 
 def user_update_profile(conn, user_id, store_id, fullname, username, email, phone_number, new_password=""):
@@ -458,148 +387,9 @@ def product_get_low_stock(conn, store_id):
         return cur.fetchall()
 
 
-def product_get_stock_report(conn, store_id, from_date, to_date):
-    start = from_date + " 00:00:00"
-    end = to_date + " 23:59:59"
-    sql = """SELECT p.*, c.CategoryName,
-                    COALESCE((SELECT SUM(r.Quantity) FROM tblrestock r WHERE r.ProductID = p.ProductID AND r.RestockDate BETWEEN %s AND %s), 0) AS Masuk,
-                    COALESCE((SELECT SUM(td.Quantity) FROM tbltransactiondetail td JOIN tbltransaction t ON td.TransactionID = t.TransactionID WHERE td.ProductID = p.ProductID AND t.TransactionDate BETWEEN %s AND %s), 0) AS Keluar,
-                    COALESCE((SELECT SUM(r.Quantity) FROM tblrestock r WHERE r.ProductID = p.ProductID AND r.RestockDate > %s), 0) AS masuk_setelah,
-                    COALESCE((SELECT SUM(td.Quantity) FROM tbltransactiondetail td JOIN tbltransaction t ON td.TransactionID = t.TransactionID WHERE td.ProductID = p.ProductID AND t.TransactionDate > %s), 0) AS keluar_setelah
-             FROM tblproduct p
-             LEFT JOIN tblcategory c ON p.CategoryID = c.CategoryID
-             WHERE p.StoreID = %s AND p.DeletedAt IS NULL
-             ORDER BY p.ProductName ASC"""
-    with conn.cursor() as cur:
-        cur.execute(sql, (start, end, start, end, end, end, store_id))
-        rows = cur.fetchall()
-
-    for row in rows:
-        stok_awal = (
-            int(row["Stock"])
-            - int(row["masuk_setelah"]) + int(row["keluar_setelah"])
-            - int(row["Masuk"]) + int(row["Keluar"])
-        )
-        row["Valuasi"] = float(row["Stock"]) * float(row["PurchasePrice"])
-        row["StokAwal"] = max(0, stok_awal)
-    return rows
-
-
 # ============================================================
-# QUERY RESTOCK (tblrestock)
+# QUERY TRANSAKSI (tbltransaction & tbltransactiondetail)
 # ============================================================
-
-def restock_get_all(conn, store_id):
-    sql = """SELECT r.*, p.ProductName, p.Unit, u.Fullname AS CashierName
-             FROM tblrestock r
-             LEFT JOIN tblproduct p ON r.ProductID = p.ProductID
-             LEFT JOIN tbluser u ON r.UserID = u.UserID
-             WHERE r.StoreID = %s
-             ORDER BY r.RestockDate DESC"""
-    with conn.cursor() as cur:
-        cur.execute(sql, (store_id,))
-        return cur.fetchall()
-
-
-def restock_add(conn, store_id, product_id, user_id, qty, purchase_price, note):
-    try:
-        with conn.cursor() as cur:
-            restock_id = generate_id(cur, "tblrestock", "RestockID", "RCK-" + datetime.now().strftime("%Y%m%d") + "-")
-            cur.execute(
-                """INSERT INTO tblrestock (RestockID, StoreID, ProductID, UserID, Quantity, PurchasePrice, RestockDate, Note)
-                   VALUES (%s, %s, %s, %s, %s, %s, NOW(), %s)""",
-                (restock_id, store_id, product_id, user_id, int(qty), float(purchase_price), note),
-            )
-            cur.execute(
-                """UPDATE tblproduct SET Stock = Stock + %s, PurchasePrice = %s
-                   WHERE ProductID = %s AND StoreID = %s AND DeletedAt IS NULL""",
-                (int(qty), float(purchase_price), product_id, store_id),
-            )
-        conn.commit()
-        return True
-    except Exception:
-        conn.rollback()
-        return False
-
-
-# ============================================================
-# QUERY TRANSAKSI & LAPORAN (tbltransaction)
-# ============================================================
-
-def transaction_get_today_metrics(conn, store_id, user_id=None):
-    with conn.cursor() as cur:
-        if user_id is not None:
-            sql = """SELECT COUNT(*) AS total_trx,
-                            COALESCE(SUM(TotalAmount), 0) AS omzet,
-                            COALESCE(SUM(CASE WHEN PaymentMethod = 'cash' THEN TotalAmount ELSE 0 END), 0) AS tunai,
-                            COALESCE(SUM(PaymentMethod = 'cash'), 0) AS jml_tunai,
-                            COALESCE(SUM(CASE WHEN PaymentMethod = 'qris' THEN TotalAmount ELSE 0 END), 0) AS qris,
-                            COALESCE(SUM(PaymentMethod = 'qris'), 0) AS jml_qris
-                     FROM tbltransaction
-                     WHERE StoreID = %s AND UserID = %s AND DATE(TransactionDate) = CURDATE()"""
-            cur.execute(sql, (store_id, user_id))
-        else:
-            sql = """SELECT COUNT(*) AS total_trx,
-                            COALESCE(SUM(TotalAmount), 0) AS omzet,
-                            COALESCE(SUM(CASE WHEN PaymentMethod = 'cash' THEN TotalAmount ELSE 0 END), 0) AS tunai,
-                            COALESCE(SUM(PaymentMethod = 'cash'), 0) AS jml_tunai,
-                            COALESCE(SUM(CASE WHEN PaymentMethod = 'qris' THEN TotalAmount ELSE 0 END), 0) AS qris,
-                            COALESCE(SUM(PaymentMethod = 'qris'), 0) AS jml_qris
-                     FROM tbltransaction
-                     WHERE StoreID = %s AND DATE(TransactionDate) = CURDATE()"""
-            cur.execute(sql, (store_id,))
-        return cur.fetchone()
-
-
-def transaction_get_today_summary(conn, store_id):
-    summary = transaction_get_today_metrics(conn, store_id)
-    with conn.cursor() as cur:
-        cur.execute(
-            """SELECT COALESCE(SUM((td.SellingPriceAtTransaction - td.PurchasePriceAtTransaction) * td.Quantity), 0) AS laba
-               FROM tbltransactiondetail td
-               JOIN tbltransaction t ON td.TransactionID = t.TransactionID
-               WHERE t.StoreID = %s AND DATE(t.TransactionDate) = CURDATE()""",
-            (store_id,),
-        )
-        row = cur.fetchone()
-    summary["laba_bersih"] = float(row["laba"] if row else 0)
-    return summary
-
-
-def transaction_get_today_recent(conn, store_id, limit=5):
-    sql = """SELECT t.*, u.Fullname AS CashierName
-             FROM tbltransaction t
-             LEFT JOIN tbluser u ON t.UserID = u.UserID
-             WHERE t.StoreID = %s AND DATE(t.TransactionDate) = CURDATE()
-             ORDER BY t.TransactionDate DESC
-             LIMIT %s"""
-    with conn.cursor() as cur:
-        cur.execute(sql, (store_id, int(limit)))
-        return cur.fetchall()
-
-
-def transaction_get_today_top_products(conn, store_id, limit=5):
-    today = date.today().strftime("%Y-%m-%d")
-    return transaction_get_top_products(conn, store_id, today, today, limit)
-
-
-def transaction_get_cashier_today_summary(conn, store_id, user_id):
-    summary = transaction_get_today_metrics(conn, store_id, user_id)
-    summary["total_penjualan"] = summary["omzet"]
-    return summary
-
-
-def transaction_get_cashier_today_recent(conn, store_id, user_id, limit=5):
-    sql = """SELECT t.*,
-                    COALESCE((SELECT SUM(td.Quantity) FROM tbltransactiondetail td WHERE td.TransactionID = t.TransactionID), 0) AS TotalItem
-             FROM tbltransaction t
-             WHERE t.StoreID = %s AND t.UserID = %s AND DATE(t.TransactionDate) = CURDATE()
-             ORDER BY t.TransactionDate DESC
-             LIMIT %s"""
-    with conn.cursor() as cur:
-        cur.execute(sql, (store_id, user_id, int(limit)))
-        return cur.fetchall()
-
 
 def transaction_get_history(conn, store_id, from_date, to_date):
     start = from_date + " 00:00:00"
@@ -733,42 +523,3 @@ def transaction_get_receipt(conn, trx_id, store_id):
         )
         trx["Items"] = cur.fetchall()
     return trx
-
-
-def transaction_get_top_products(conn, store_id, from_date, to_date, limit=None):
-    start = from_date + " 00:00:00"
-    end = to_date + " 23:59:59"
-    limit_sql = f" LIMIT {int(limit)}" if limit is not None else ""
-    sql = f"""SELECT p.ProductID, p.ProductName, p.Unit, p.Stock, p.MinimumStock,
-                     COALESCE(c.CategoryName, 'Umum') AS CategoryName,
-                     SUM(td.Quantity) AS Terjual,
-                     SUM(td.Subtotal) AS TotalOmzet,
-                     SUM((td.SellingPriceAtTransaction - td.PurchasePriceAtTransaction) * td.Quantity) AS TotalLaba
-              FROM tbltransactiondetail td
-              JOIN tbltransaction t ON td.TransactionID = t.TransactionID
-              JOIN tblproduct p ON td.ProductID = p.ProductID
-              LEFT JOIN tblcategory c ON p.CategoryID = c.CategoryID
-              WHERE t.StoreID = %s AND t.TransactionDate BETWEEN %s AND %s
-              GROUP BY p.ProductID
-              ORDER BY Terjual DESC, TotalOmzet DESC{limit_sql}"""
-    with conn.cursor() as cur:
-        cur.execute(sql, (store_id, start, end))
-        return cur.fetchall()
-
-
-def transaction_get_profit_loss_report(conn, store_id, from_date, to_date):
-    start = from_date + " 00:00:00"
-    end = to_date + " 23:59:59"
-    sql = """SELECT DATE(t.TransactionDate) AS Tanggal,
-                    COUNT(DISTINCT t.TransactionID) AS JumlahTransaksi,
-                    COALESCE(SUM(td.Subtotal), 0) AS TotalOmzet,
-                    COALESCE(SUM(td.PurchasePriceAtTransaction * td.Quantity), 0) AS TotalModal,
-                    COALESCE(SUM((td.SellingPriceAtTransaction - td.PurchasePriceAtTransaction) * td.Quantity), 0) AS LabaBersih
-             FROM tbltransaction t
-             JOIN tbltransactiondetail td ON t.TransactionID = td.TransactionID
-             WHERE t.StoreID = %s AND t.TransactionDate BETWEEN %s AND %s
-             GROUP BY DATE(t.TransactionDate)
-             ORDER BY Tanggal DESC"""
-    with conn.cursor() as cur:
-        cur.execute(sql, (store_id, start, end))
-        return cur.fetchall()
