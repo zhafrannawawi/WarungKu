@@ -1,0 +1,1105 @@
+﻿/* ============================================================
+ * WARUNGKU — STYLESHEET UTAMA (MAIN.CSS)
+ * ============================================================
+ * DAFTAR ISI:
+ * - GLOBAL: DESIGN TOKENS & RESET
+ * - GLOBAL: APP LAYOUT & SHELL
+ * - GLOBAL: REUSABLE UI COMPONENTS
+ *   - Cards & Metric Cards
+ *   - Modern Table Base
+ *   - Form Controls & Search
+ *   - Buttons & Badges
+ *   - Icons
+ * - MENU: AUTH (LOGIN & REGISTER)
+ * - MENU: OWNER, FILTER PILL & LAPORAN
+ * - SHARED: KASIR POS & PRINT NOTA
+ * - GLOBAL: RESPONSIVE (TABLET & MOBILE)
+ * ============================================================ */
+
+/* ============================================================
+ * GLOBAL — DESIGN TOKENS & RESET
+ * ============================================================ */
+:root {
+  --font-family: "Inter", system-ui, -apple-system, sans-serif;
+
+  --bg-app: #f4f7fe;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f8fafc;
+
+  --primary-color: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-light: #eff6ff;
+
+  --success-color: #16a34a;
+  --success-light: #f0fdf4;
+  --warning-color: #d97706;
+  --warning-light: #fffbeb;
+  --danger-color: #dc2626;
+  --danger-light: #fef2f2;
+
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --text-subtle: #64748b;
+
+  --border-color: #e2e8f0;
+  --border-focus: #2563eb;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  --sidebar-width: 250px;
+  --topbar-height: 70px;
+}
+
+/* Hilangkan spin button pada input number */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+html {
+  font-size: 90%;
+}
+
+body,
+.bg-body-app {
+  font-family: var(--font-family);
+  background-color: var(--bg-app) !important;
+  color: var(--text-main);
+  overflow-x: hidden;
+}
+
+/* ============================================================
+ * GLOBAL — APP LAYOUT & SHELL
+ * ============================================================ */
+#wrapper {
+  display: flex;
+  min-height: 100vh;
+}
+
+#sidebar-container {
+  flex-shrink: 0;
+}
+
+#content-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+#content-wrapper main {
+  flex: 1;
+}
+
+/* Sidebar Wrapper */
+#sidebar-wrapper {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  background-color: var(--bg-surface);
+  border-right: 1px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  transition: margin 0.2s ease;
+}
+
+#wrapper.toggled #sidebar-wrapper {
+  margin-left: calc(-1 * var(--sidebar-width));
+}
+
+/* Sidebar Header Brand */
+.sidebar-brand-header {
+  height: var(--topbar-height);
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+  box-sizing: border-box;
+  padding: 0 1.25rem;
+}
+
+.brand-logo-container {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  text-decoration: none;
+}
+
+.brand-logo-img {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+.brand-text-img {
+  height: 44px;
+  width: auto;
+  max-width: 175px;
+  object-fit: contain;
+  display: block;
+}
+
+/* Navigation Links */
+.nav-link-custom {
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.nav-link-custom:hover {
+  color: var(--primary-color);
+  background-color: var(--bg-subtle);
+}
+
+.nav-link-custom.active {
+  color: var(--primary-color) !important;
+  background-color: var(--primary-light) !important;
+  font-weight: 600;
+}
+
+.nav-link-custom.text-danger:hover {
+  color: var(--danger-color) !important;
+  background-color: var(--danger-light);
+}
+
+.nav-link-custom svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  color: currentColor;
+}
+
+.submenu-nav {
+  list-style: none;
+  padding-left: 1.25rem;
+  margin: 0.25rem 0;
+}
+
+.submenu-nav .nav-link-custom {
+  padding: 0.4rem 0.65rem;
+  font-size: 0.825rem;
+}
+
+.rotate-icon {
+  width: 1rem;
+  height: 1rem;
+  transition: transform 0.2s ease;
+}
+
+.collapsed .rotate-icon {
+  transform: rotate(-90deg);
+}
+
+/* Topbar Header */
+#topbar-container {
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+}
+
+.topbar-header {
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  height: var(--topbar-height);
+  box-sizing: border-box;
+}
+
+.topbar-store-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background-color: var(--primary-light);
+  color: var(--primary-color);
+  border: 1px solid #bfdbfe;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn-topbar-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.btn-topbar-icon:hover {
+  background-color: var(--bg-subtle);
+  color: var(--primary-color);
+  border-color: #cbd5e1;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--danger-color);
+  color: #ffffff;
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Sidebar User Profile Widget */
+.sidebar-user-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 0.75rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.sidebar-user-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  background-color: var(--primary-light);
+  color: var(--primary-color);
+  border: 1px solid #bfdbfe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn-sidebar-logout {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background-color: var(--danger-light);
+  color: var(--danger-color);
+  border: 1px solid #fecaca;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.btn-sidebar-logout:hover {
+  background-color: var(--danger-color);
+  color: #ffffff;
+  border-color: var(--danger-color);
+}
+
+.btn-sidebar-action {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.5rem;
+  font-size: 0.775rem;
+  font-weight: 500;
+  color: var(--text-main);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.btn-sidebar-action svg {
+  color: var(--primary-color);
+  width: 14px;
+  height: 14px;
+}
+
+.btn-sidebar-action:hover {
+  background-color: var(--primary-light);
+  border-color: #bfdbfe;
+  color: var(--primary-color);
+}
+
+/* Responsive Mobile & Tablet Layout */
+@media (max-width: 991.98px) {
+  #sidebar-wrapper {
+    position: fixed;
+    z-index: 1040;
+    height: 100vh;
+    margin-left: calc(-1 * var(--sidebar-width));
+  }
+  #wrapper.toggled #sidebar-wrapper {
+    margin-left: 0;
+  }
+  #sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.4);
+    z-index: 1030;
+  }
+  #wrapper.toggled #sidebar-backdrop {
+    display: block;
+  }
+}
+
+/* ============================================================
+ * GLOBAL — REUSABLE UI COMPONENTS
+ * ============================================================ */
+
+/* --- Cards & Metric Cards --- */
+.card-modern {
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  box-shadow: none;
+}
+
+.metric-card {
+  min-height: 124px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.metric-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+@media (min-width: 1400px) {
+  .metric-value {
+    font-size: 1.35rem;
+  }
+}
+
+.metric-icon-box {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.metric-icon-blue {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+  color: #2563eb;
+}
+
+.metric-icon-green {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #16a34a;
+}
+
+.metric-icon-purple {
+  background-color: #f5f3ff;
+  border-color: #ddd6fe;
+  color: #7c3aed;
+}
+
+.metric-icon-orange {
+  background-color: #fff7ed;
+  border-color: #fed7aa;
+  color: #c2410c;
+}
+
+/* --- Modern Table Base --- */
+.table-modern thead th {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-color);
+  padding: 0.55rem 0.75rem;
+}
+
+.table-modern tbody td {
+  padding: 0.6rem 0.75rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-main);
+  font-size: 0.8rem;
+}
+
+.table-modern tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table-modern tbody tr:hover td {
+  background-color: var(--bg-subtle);
+}
+
+.table-modern th.ps-4,
+.table-modern td.ps-4 {
+  padding-left: 1.25rem;
+}
+
+.table-modern th.pe-4,
+.table-modern td.pe-4 {
+  padding-right: 1.25rem;
+}
+
+/* --- Form Controls & Search --- */
+.form-control-standard {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--text-main);
+  background-color: var(--bg-surface);
+}
+
+.form-control-standard:focus {
+  border-color: var(--border-focus);
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--primary-light),
+    0 0 0 3px var(--border-focus);
+}
+
+.search-input-box {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.75rem 0.4rem 2.2rem;
+  font-size: 0.875rem;
+  width: 100%;
+}
+
+.search-input-box:focus {
+  border-color: var(--border-focus);
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--primary-light),
+    0 0 0 3px var(--border-focus);
+}
+
+.search-icon-pos {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-subtle);
+  pointer-events: none;
+}
+
+/* --- Buttons & Badges --- */
+.btn-standard {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.rounded-btn-sm {
+  border-radius: var(--radius-sm);
+}
+
+/* Fix Bootstrap .bg-white overriding .btn-outline-secondary:hover background */
+.btn-outline-secondary.bg-white:hover,
+.btn-outline-secondary.bg-white:focus-visible {
+  background-color: var(--bg-subtle) !important;
+  color: var(--text-main) !important;
+  border-color: #cbd5e1 !important;
+}
+
+.badge-status {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.badge-status.success {
+  background-color: var(--success-light);
+  color: var(--success-color);
+  border-color: #bbf7d0;
+}
+
+.badge-status.danger {
+  background-color: var(--danger-light);
+  color: var(--danger-color);
+  border-color: #fecaca;
+}
+
+/* --- Icons --- */
+.icon-xs {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.icon-sm {
+  width: 1rem;
+  height: 1rem;
+}
+
+.icon-md {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.icon-lg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* ============================================================
+ * MENU — AUTH (LOGIN & REGISTER)
+ * ============================================================ */
+.auth-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background-color: var(--bg-app);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 920px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.07);
+  overflow: hidden;
+}
+
+/* Branding Panel Kiri (Biru Gradasi) */
+.auth-brand-panel {
+  background: linear-gradient(155deg, #1d4ed8 0%, #2563eb 55%, #3b82f6 100%);
+  color: #ffffff;
+  padding: 2.75rem 2.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-brand-panel::before {
+  content: "";
+  position: absolute;
+  top: -70px;
+  right: -70px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+.auth-brand-logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.auth-brand-name {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.auth-feature-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.auth-feature-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.auth-mini-info {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  padding: 0.85rem 1.15rem;
+}
+
+/* Panel Kanan Form */
+.login-form-panel {
+  padding: 2.75rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.register-form-panel {
+  padding: 2.25rem 2.5rem;
+}
+
+@media (max-width: 576px) {
+  .login-form-panel,
+  .register-form-panel {
+    padding: 2rem 1.5rem;
+  }
+}
+
+.login-form-panel .form-label,
+.register-form-panel .form-label {
+  margin-bottom: 0.35rem;
+  font-size: 0.825rem;
+  font-weight: 600;
+}
+
+.btn-toggle-pass {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-toggle-pass:hover {
+  color: var(--text-main);
+}
+
+.form-section-clean {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.65rem;
+}
+
+.form-section-pill {
+  width: 22px;
+  height: 22px;
+  background-color: var(--primary-light);
+  color: var(--primary-color);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.form-section-text {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-main);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* ============================================================
+ * MENU — OWNER, FILTER PILL & LAPORAN
+ * ============================================================ */
+.trx-faktur {
+  font-family: "SF Mono", "Cascadia Code", "Consolas", monospace;
+  font-size: 0.775rem;
+  font-weight: 600;
+  color: var(--primary-color);
+  background-color: var(--primary-light);
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-sm);
+  letter-spacing: -0.01em;
+  display: inline-block;
+}
+
+.trx-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  background-color: var(--primary-light);
+  color: var(--primary-color);
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: 0.03em;
+}
+
+/* Pencarian & Filter Pill (Daftar Produk, Restock, Laporan Stok & Terlaris) */
+#produk-table-search:focus,
+#restock-table-search:focus {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.15);
+  background-color: #fff;
+}
+
+.produk-pill-select,
+.restock-pill-select {
+  background-color: #f1f3f5;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.produk-pill-select:hover,
+.restock-pill-select:hover {
+  background-color: #e9ecef;
+}
+
+.produk-pill-select:focus,
+.restock-pill-select:focus {
+  background-color: #fff;
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.15);
+}
+
+.produk-pill-btn,
+.restock-pill-btn {
+  background-color: #f1f3f5;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease;
+}
+
+.produk-pill-btn:hover,
+.restock-pill-btn:hover {
+  background-color: #e9ecef;
+}
+
+/* Filter Tanggal Kapsul & Tabel Laporan */
+.laporan-date-group {
+  background-color: #fff;
+  border: 1px solid transparent;
+  min-height: 44px;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.laporan-date-group:focus-within {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.15);
+}
+
+.laporan-date-group input[type="date"] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.875rem;
+  height: 36px;
+  padding: 0 0.35rem;
+  width: auto;
+  color: #495057;
+}
+
+.laporan-date-group input[type="date"]:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.laporan-table td,
+.laporan-table th {
+  white-space: nowrap;
+}
+
+.laporan-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-badge {
+  min-width: 42px;
+  display: inline-block;
+  text-align: center;
+}
+
+/* ============================================================
+ * SHARED — KASIR POS & PRINT NOTA
+ * ============================================================ */
+.pos-catalog-scroll {
+  max-height: calc(100vh - 17rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.pos-item-card {
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.pos-item-card:hover:not(.is-empty) {
+  border-color: var(--primary-color);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+}
+
+.pos-item-card.in-cart {
+  border-color: var(--primary-color);
+  background-color: #f8fbff;
+}
+
+.pos-item-card.is-empty {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pos-cat-tag {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.1rem 0.4rem;
+  max-width: 75%;
+}
+
+.pos-item-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pos-stock-dot {
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pos-item-add {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-sm);
+  background: var(--primary-light);
+  color: var(--primary-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+@media (min-width: 992px) {
+  .pos-cart-sticky {
+    position: sticky;
+    top: calc(var(--topbar-height) + 1rem);
+    height: calc(100vh - 12.5rem);
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.pos-cart-items {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  min-height: 140px;
+}
+
+.pos-qty-box {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface);
+}
+
+.pos-qty-btn {
+  border: none;
+  background: transparent;
+  width: 24px;
+  height: 24px;
+  font-weight: 700;
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pos-qty-btn:hover {
+  background-color: var(--bg-subtle);
+  color: var(--primary-color);
+}
+
+/* ============================================================
+ * GLOBAL — RESPONSIVE (TABLET & MOBILE)
+ * ============================================================ */
+.table-responsive .table thead th {
+  white-space: nowrap;
+}
+
+.table-pagination-nav .pagination {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+}
+
+.topbar-search-wrapper {
+  width: 260px;
+}
+
+main > .d-flex:first-child > .d-flex:first-child {
+  min-width: 0;
+}
+
+main > .d-flex:first-child > .d-flex:nth-child(2),
+main > .d-flex:first-child > form {
+  flex-shrink: 0;
+}
+
+main > .d-flex:first-child > .d-flex:nth-child(2) > *,
+main > .d-flex:first-child > form > .btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 991.98px) {
+  main > .d-flex:first-child {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  main > .d-flex:first-child > .d-flex:nth-child(2),
+  main > .d-flex:first-child > form {
+    flex-wrap: wrap;
+  }
+
+  .topbar-search-wrapper,
+  .position-relative:has(#produk-table-search),
+  .position-relative:has(#restock-table-search) {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .pos-catalog-scroll {
+    max-height: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  main > .d-flex:first-child h4 {
+    font-size: 1.2rem;
+  }
+
+  main > .d-flex:first-child > .d-flex:nth-child(2) > *,
+  main > .d-flex:first-child > form > .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  #pos-quick-cash,
+  .modal-footer {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .register-form-panel .col-6,
+  #modalProfilAkun .col-6,
+  .laporan-date-group,
+  #akun-filter-status,
+  #trx-filter-method,
+  #pos-filter-category {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .input-group:has(#akun-table-search),
+  .input-group:has(#trx-table-search) {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .laporan-date-group input[type="date"] {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 0.8rem;
+  }
+
+  .auth-container {
+    padding: 1rem;
+  }
+
+  .login-form-panel,
+  .register-form-panel {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .alert-auto-dismiss {
+    min-width: 0 !important;
+    max-width: calc(100vw - 2rem) !important;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #pos-receipt-printable,
+  #pos-receipt-printable * {
+    visibility: visible !important;
+  }
+  #pos-receipt-printable {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 0 !important;
+  }
+}

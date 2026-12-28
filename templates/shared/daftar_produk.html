@@ -1,0 +1,288 @@
+{% include 'partials/header.html' %}
+
+<!-- Page Header: Daftar Produk -->
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-4 gap-3">
+    <div class="d-flex align-items-center gap-3">
+        <div class="bg-primary bg-opacity-10 text-primary rounded-3 shadow-sm d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px;">
+            <i data-lucide="package" class="icon-sm"></i>
+        </div>
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h4 class="fw-bold text-dark mb-0">Daftar Produk</h4>
+            </div>
+            <p class="text-secondary mb-0 small">
+                {{ ('Kelola data inventaris, harga jual, kategori, dan pantau stok barang warung.' if is_owner else 'Daftar harga jual, posisi rak penyimpanan, dan ketersediaan stok barang di toko.') }}
+            </p>
+        </div>
+    </div>
+
+    {% if is_owner %}
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn bg-white border-0 text-secondary rounded-3 shadow-sm d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold" onclick="exportDataProduk()">
+                <i data-lucide="download" width="16" height="16"></i>
+                <span>Export Excel</span>
+            </button>
+            <button type="button" class="btn btn-primary rounded-3 shadow-sm d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold" onclick="openAddProductModal()">
+                <i data-lucide="plus" width="16" height="16"></i>
+                <span>Tambah Produk</span>
+            </button>
+        </div>
+    {% endif %}
+</div>
+
+{% include 'partials/alert.html' %}
+
+<!-- Baris 1: 3 Kartu Metrik Produk -->
+<div class="row g-3 mb-4">
+    <!-- Total Produk -->
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="bg-white border rounded-4 shadow-sm p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <span class="text-secondary fw-medium">Total Produk</span>
+                <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-2">
+                    <i data-lucide="package" width="20" height="20"></i>
+                </div>
+            </div>
+
+            <div class="fs-4 fw-bold text-dark" id="stat-total-prod">
+                {{ total_produk }} Item
+            </div>
+
+            <small class="text-secondary mt-2 d-block">
+                Semua terdaftar di katalog
+            </small>
+        </div>
+    </div>
+
+    {% if is_owner %}
+        <!-- Total Nilai Stok (Khusus Owner) -->
+        <div class="col-12 col-sm-6 col-xl-4">
+            <div class="bg-white border rounded-4 shadow-sm p-4 h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="text-secondary fw-medium">Total Nilai Stok</span>
+                    <div class="bg-success bg-opacity-10 text-success rounded-3 p-2">
+                        <i data-lucide="banknote" width="20" height="20"></i>
+                    </div>
+                </div>
+
+                <div class="fs-4 fw-bold text-dark">
+                    {{ format_rupiah(total_nilai_stok) }}
+                </div>
+
+                <small class="text-secondary mt-2 d-block">
+                    Estimasi modal barang
+                </small>
+            </div>
+        </div>
+    {% else %}
+        <!-- Total Kategori (Untuk Kasir) -->
+        <div class="col-12 col-sm-6 col-xl-4">
+            <div class="bg-white border rounded-4 shadow-sm p-4 h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="text-secondary fw-medium">Kategori Barang</span>
+                    <div class="bg-info bg-opacity-10 text-info rounded-3 p-2">
+                        <i data-lucide="layers" width="20" height="20"></i>
+                    </div>
+                </div>
+
+                <div class="fs-4 fw-bold text-dark">
+                    {{ total_kategori }} Kategori
+                </div>
+
+                <small class="text-secondary mt-2 d-block">
+                    Kelompok produk aktif
+                </small>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- Stok Menipis -->
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="bg-white border rounded-4 shadow-sm p-4 h-100">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <span class="text-secondary fw-medium">Stok Menipis</span>
+                <div class="bg-warning bg-opacity-10 text-warning-emphasis rounded-3 p-2">
+                    <i data-lucide="alert-triangle" width="20" height="20"></i>
+                </div>
+            </div>
+
+            <div class="fs-4 fw-bold {{ ('text-danger' if stok_menipis > 0 else 'text-dark') }}">
+                {{ stok_menipis }} Item
+            </div>
+
+            <small class="text-secondary mt-2 d-block">
+                {{ (produk_kritis_nama) }}
+            </small>
+        </div>
+    </div>
+</div>
+
+<!-- Baris 2: Tabel Daftar Produk -->
+<div class="bg-white border rounded-4 shadow-sm overflow-hidden">
+
+    <!-- Header kartu -->
+    <div class="p-3 border-bottom">
+        <h6 class="fw-bold text-dark mb-1">Katalog Produk</h6>
+        <small class="text-secondary">Cari, filter, dan pantau stok barang warung</small>
+    </div>
+
+    <!-- Toolbar: pencarian (kiri) + filter pill (kanan) -->
+    <div class="px-3 py-3 border-bottom d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center justify-content-between gap-2 gap-lg-3">
+
+        <!-- Pencarian pill -->
+        <div class="position-relative flex-grow-1" style="max-width: 360px; min-width: 220px;">
+            <span class="position-absolute top-50 translate-middle-y text-secondary d-inline-flex" style="left: 16px; pointer-events: none;">
+                <i data-lucide="search" width="16" height="16"></i>
+            </span>
+            <input type="text"
+                id="produk-table-search"
+                class="form-control rounded-pill bg-white"
+                style="padding-left: 2.6rem !important; height: 40px; font-size: 0.875rem;"
+                placeholder="Cari nama produk..."
+                oninput="filterProdukTable()">
+        </div>
+
+        <!-- Filter pill + reset -->
+        <div class="d-flex flex-wrap flex-md-nowrap align-items-center gap-2">
+            <select id="produk-filter-category"
+                class="form-select produk-pill-select rounded-pill px-3 fw-medium text-secondary flex-grow-1"
+                style="min-width: 160px; height: 40px; font-size: 0.875rem;"
+                onchange="filterProdukTable()">
+                <option value="all">Semua Kategori</option>
+                {% for c in category_list %}
+                    <option value="{{ (c['CategoryName']) }}">{{ (c['CategoryName']) }}</option>
+                {% endfor %}
+            </select>
+
+            <select id="produk-filter-stock"
+                class="form-select produk-pill-select rounded-pill px-3 fw-medium text-secondary flex-grow-1"
+                style="min-width: 180px; height: 40px; font-size: 0.875rem;"
+                onchange="filterProdukTable()">
+                <option value="all">Semua Status Stok</option>
+                <option value="in_stock">Stok Aman</option>
+                <option value="low_stock">Stok Menipis</option>
+            </select>
+
+            <button type="button"
+                class="btn produk-pill-btn text-secondary rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 p-0"
+                style="width: 40px; height: 40px;"
+                title="Reset Filter"
+                onclick="resetProdukFilter()">
+                <i data-lucide="rotate-ccw" width="16" height="16"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-4 py-3 text-secondary small text-uppercase fw-semibold">Produk</th>
+                    <th class="py-3 text-secondary small text-uppercase fw-semibold">Kode</th>
+                    <th class="py-3 text-secondary small text-uppercase fw-semibold">Kategori</th>
+                    {% if is_owner %}
+                        <th class="text-end py-3 text-secondary small text-uppercase fw-semibold">Harga Modal</th>
+                    {% endif %}
+                    <th class="text-end py-3 text-secondary small text-uppercase fw-semibold">Harga Jual</th>
+                    <th class="text-center py-3 text-secondary small text-uppercase fw-semibold {{ ('' if is_owner else 'pe-4') }}">Stok</th>
+                    {% if is_owner %}
+                        <th class="text-center pe-4 py-3 text-secondary small text-uppercase fw-semibold" style="width: 120px;">Aksi</th>
+                    {% endif %}
+                </tr>
+            </thead>
+
+            <tbody id="produk-table-body">
+                {% if (not (product_list)) %}
+                    <tr>
+                        <td colspan="{{ (7 if is_owner else 5) }}" class="text-center text-secondary py-5">
+                            <i data-lucide="package-x" width="28" height="28" class="mb-2"></i>
+                            <div class="small">Belum ada data produk terdaftar.</div>
+                        </td>
+                    </tr>
+                {% else %}
+                    {% for p in product_list %}
+{% set kode_produk = '#' ~ p['ProductID'] %}
+{% set cat_name = p['CategoryName'] or 'Umum' %}
+{% set is_low = p['Stock'] <= p['MinimumStock'] %}
+                        <tr class="produk-row" data-category="{{ (cat_name) }}" data-stock="{{ p['Stock'] }}" data-min-stock="{{ p['MinimumStock'] }}" data-name="{{ ((p['ProductName'])|lower) }}">
+                            <td class="ps-4">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="bg-primary bg-opacity-10 text-primary rounded-3 fw-bold small d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px;">
+                                        {{ strtoupper((p['ProductName'])[0:2]) }}
+                                    </span>
+
+                                    <div>
+                                        <span class="fw-semibold text-dark d-block">{{ (p['ProductName']) }}</span>
+                                        <small class="text-secondary">Satuan: {{ (p['Unit']) }}{{ (' | Lokasi: ' ~ (p['Location']) if (p['Location']) else '') }}</small>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td>
+                                <span class="badge bg-primary bg-opacity-10 text-primary fw-semibold">
+                                    {{ (kode_produk) }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
+                                    {{ (cat_name) }}
+                                </span>
+                            </td>
+
+                            {% if is_owner %}
+                                <td class="text-end text-secondary">
+                                    {{ format_rupiah(p['PurchasePrice']) }}
+                                </td>
+                            {% endif %}
+
+                            <td class="text-end fw-bold text-dark">
+                                {{ format_rupiah(p['SellingPrice']) }}
+                            </td>
+
+                            <td class="text-center {{ ('' if is_owner else 'pe-4') }}">
+                                {% if is_low %}
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 fw-semibold">
+                                        {{ p['Stock'] }} {{ (p['Unit']) }}
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 fw-semibold">
+                                        {{ p['Stock'] }} {{ (p['Unit']) }}
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            {% if is_owner %}
+                                <td class="text-center pe-4">
+                                    <div class="d-inline-flex align-items-center gap-1">
+                                        <button type="button" class="btn btn-sm bg-primary bg-opacity-10 text-primary border-0 rounded-2 d-inline-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" title="Edit Produk" onclick="editProduct({{ to_json_safe(p) }})">
+                                            <i data-lucide="edit-3" class="icon-xs"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm bg-danger bg-opacity-10 text-danger border-0 rounded-2 d-inline-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" title="Hapus Produk" onclick="deleteProduct('{{ (p['ProductID']) }}', '{{ (p['ProductName']) }}')">
+                                            <i data-lucide="trash-2" class="icon-xs"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Footer (center) -->
+    <div class="p-3 border-top bg-light text-center rounded-bottom-4">
+        <small class="text-secondary">
+            Menampilkan <strong class="text-dark">{{ (product_list)|length }}</strong> produk
+        </small>
+    </div>
+
+</div>
+
+{% if is_owner %}
+    {% include 'shared/modal-tambah-produk.html' %}
+{% endif %}
+
+{% include 'partials/footer.html' %}
